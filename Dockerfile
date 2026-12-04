@@ -1,12 +1,14 @@
 FROM php:8.5-apache
 
-# Instalar dependências do sistema, extensões PHP e Node.js 24
+# Instalar dependências do sistema e extensões PHP
 RUN apt-get update && apt-get install -y \
     git curl libpng-dev libonig-dev libxml2-dev libzip-dev libicu-dev zip unzip \
-    && curl -fsSL https://nodesource.com | bash - \
-    && apt-get install -y nodejs \
     && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd zip intl \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# Copiar Node.js 24 diretamente da imagem oficial
+COPY --from=node:24-slim /usr/local/bin /usr/local/bin
+COPY --from=node:24-slim /usr/local/lib/node_modules /usr/local/lib/node_modules
 
 # Ativar mod_rewrite do Apache
 RUN a2enmod rewrite
@@ -23,7 +25,7 @@ COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 WORKDIR /var/www/html
 COPY . .
 
-# Instalar dependências PHP e compilar assets frontend (Vite/Tailwind)
+# Instalar dependências PHP e compilar assets frontend
 RUN composer install --no-dev --optimize-autoloader --no-interaction
 RUN npm ci && npm run build
 
@@ -31,5 +33,6 @@ RUN npm ci && npm run build
 RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
 
 EXPOSE 80
+
 
 
